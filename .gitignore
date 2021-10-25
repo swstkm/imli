@@ -1,0 +1,22 @@
+# Data & Results
+results/
+data/*
+!Data/ExampleData/Example.zip
+
+# IDE
+.idea/
+.vscode
+
+__pycache__
+
+# pyenv
+.python-version
+
+#macOS
+.DS_Store
+
+#jupyter
+.ipynb_checkpoints/
+
+# ete3 ncbi taxonomy database
+taxdump.tar.gz
