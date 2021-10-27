@@ -79,18 +79,24 @@ def gather_hgts(userArgs):
     familiesSmallerThanThreshold = []
 
     for processOut in processPool.imap(process_gene_family, poolInputList):
-        if type(processOut) == str and processOut.startswith("smallTree"):
-            logger.debug(processOut.split()
-                         [-1] + ' has very few members. Discarding.')
-            familiesSmallerThanThreshold.append(processOut.split()[-1])
-        elif type(processOut) == str and processOut.startswith("no HGTs"):
-            logger.debug(processOut.split()[-1] + ' has no HGTs')
-            familiesWithNoHGTs.append(processOut.split()[-1])
-        elif len(processOut) >= 2:
-            logger.info("process for " + str(processOut[0]) +
-                        "finished after " + str(time.time()-chkpt))
-            logger.info('RES: ' + processOut[0] + ' ' + processOut[1])
-            logger.debug('tracking df: ' + processOut[2].to_string())
+        try: 
+            if type(processOut) == str and processOut.startswith("small Tree"):
+                logger.debug(processOut.split()
+                            [-1] + ' has very few members. Discarding.')
+                familiesSmallerThanThreshold.append(processOut.split()[-1])
+            elif type(processOut) == str and processOut.startswith("no HGTs"):
+                logger.debug(processOut.split()[-1] + ' has no HGTs')
+                familiesWithNoHGTs.append(processOut.split()[-1])
+            elif not type(processOut[-1])==str :
+                logger.info("process for " + str(processOut[0]) +
+                            "finished after " + str(time.time()-chkpt))
+                logger.info('RES: ' + processOut[0] + ' ' + processOut[1])
+                logger.debug('tracking df: ' + processOut[2].to_string())
+        except Exception as e:
+            if isinstance(e, AttributeError):
+                logger.error(e)
+                logger.info('processOut is ', processOut)
+                raise e
 
     logger.info('time taken in gather_hgts: ' + str(time.time()-startFn))
 
@@ -204,7 +210,6 @@ def process_gene_family(poolArgs):
         tax_dict=tax_dict,
         track_df=tracking_df
     )
-    print(tracking_df.loc['2e'], tracking_df.loc['2c'])
 
     return familyID, str(len(pair_df.index)), tracking_df
 
