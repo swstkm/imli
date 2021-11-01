@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 import time
 import logging
+import pandas as pd
 
 
 ###############################
@@ -50,8 +51,7 @@ def main():
                         type=lambda st: sorted(
                             [float(number) for number in st.split(',')]),
                         help="List of thresholds to determine if an alignment is similar enough for possible HGT events"
-                             ". It is possible but not recommended to use more than three thresholds at the same time "
-                             "due to the resulting plots. Input only relevant for mode g.")
+                             ". Input only relevant for mode g.")
     parser.add_argument('--SizeGroup', '-sg', required=False, type=int,
                         help="(Integer) Only calculate on families of a certain family size. Value must be out of "
                              "0-20.")
@@ -120,8 +120,9 @@ def main():
         # parents=True: creates parents if necessary
         folder_g.mkdir(parents=True, exist_ok=True)
 
-        gene_families, tax_table, individuals_per_grouping, tracking_df = \
-            informationCollector.gather_hgts(args)
+        gatheredHGTs = informationCollector.gather_hgts(args)
+        with open(Path(folder, args.ProjectName + '.transfers'), 'w') as transfersFO:
+             transfersFO.write(pd.concat([v['pairs'] for k,v in gatheredHGTs.items()]).to_csv(index=False))
 
 
 if __name__ == '__main__':

@@ -1,13 +1,16 @@
-from lib import hgtFinder, directionFinder, hgtAnalyser
+from lib import hgtFinder, directionFinder
 import pandas as pd
 import numpy as np
 from multiprocessing import Pool, cpu_count
 import dendropy as dp
 import time
 import logging
+from os import environ
+import json
 
 
 logger = logging.getLogger(__name__)
+
 #########################################################################
 
 
@@ -32,6 +35,7 @@ def gather_hgts(userArgs):
 
     totalCPUs = cpu_count()
     nCPUs = int(0.8*cpu_count())
+    environ['NUMEXPR_MAX_THREADS'] = str(nCPUs)
     processPool = Pool(nCPUs)
 
     # read in the trees
@@ -77,21 +81,21 @@ def gather_hgts(userArgs):
 
     familiesWithNoHGTs = []
     familiesSmallerThanThreshold = []
+    familiesWithHGTs = {}
 
     for processOut in processPool.imap(process_gene_family, poolInputList):
-        try: 
+        try:
             if type(processOut) == str and processOut.startswith("small Tree"):
                 logger.debug(processOut.split()
-                            [-1] + ' has very few members. Discarding.')
+                             [-1] + ' has very few members. Discarding.')
                 familiesSmallerThanThreshold.append(processOut.split()[-1])
             elif type(processOut) == str and processOut.startswith("no HGTs"):
                 logger.debug(processOut.split()[-1] + ' has no HGTs')
                 familiesWithNoHGTs.append(processOut.split()[-1])
-            elif not type(processOut[-1])==str :
+            elif not type(processOut) == str:
                 logger.info("process for " + str(processOut[0]) +
                             "finished after " + str(time.time()-chkpt))
-                logger.info('RES: ' + processOut[0] + ' ' + processOut[1])
-                logger.debug('tracking df: ' + processOut[2].to_string())
+                familiesWithHGTs[processOut[0]] = processOut[1]
         except Exception as e:
             if isinstance(e, AttributeError):
                 logger.error(e)
@@ -100,7 +104,7 @@ def gather_hgts(userArgs):
 
     logger.info('time taken in gather_hgts: ' + str(time.time()-startFn))
 
-    return 1, 2, 3, 4
+    return familiesWithHGTs
 
 
 def count_numbers_of_individuals_per_family(tax_rank, tax_table):
@@ -156,7 +160,6 @@ def process_gene_family(poolArgs):
     chkpt1 = time.time()
     geneTreeTuple, taxGroupings_Df, userArgs, taxtableArgs = poolArgs
     individuals_per_grouping, tax_dict = taxtableArgs
-
     familyID, geneTree = geneTreeTuple
     dpGeneTree = dp.Tree.get(data=geneTree,
                              schema='newick',
@@ -166,6 +169,7 @@ def process_gene_family(poolArgs):
     if len(dpGeneTree.leaf_nodes()) <= 4:
         return "small Tree ignored: "+familyID
     thisFamily_Dict = {'ID': familyID,
+                       'newick tree': geneTree,
                        'tree': dpGeneTree}
 
     # read in pairwise seq identities file
@@ -203,15 +207,22 @@ def process_gene_family(poolArgs):
     # Determine direction of transfers
 
     tracking_df = create_df_for_case_tracking()
-    tracking_df = directionFinder.find_directions(full_tree=thisFamily_Dict['tree'],
-                                                  pair_df=thisFamily_Dict['pairs'],
-                                                  individuals_per_rank=individuals_per_grouping.loc["members", familyID].to_dict(
+    tracking_df, pair_df = directionFinder.find_directions(full_tree=thisFamily_Dict['tree'],
+                                                           pair_df=thisFamily_Dict['pairs'],
+                                                           individuals_per_rank=individuals_per_grouping.loc["members", familyID].to_dict(
     ),
         tax_dict=tax_dict,
         track_df=tracking_df
     )
+    thisFamily_Dict['pairs'] = pair_df
 
-    return familyID, str(len(pair_df.index)), tracking_df
+    # process pair_df for this family
+    # for every pair, return dict with keys:
+    # (direction, donor/geneA, receiver/geneB, highestThresholdPassed)
+    thisFamily_Dict['pairs'] = process_pairs(thisFamily_Dict['pairs'])
+    # returnDict = process_pairs(thisFamily_Dict['pairs'])
+
+    return familyID, thisFamily_Dict
 
 
 def create_df_for_case_tracking():
@@ -326,3 +337,56 @@ def get_rate_of_otu_groupings(tax_dict, otu_list, family):
     rates = pd.Series(diff_all, index=indeks, name=family)
 
     return rates
+
+
+def process_pairs(pairs_df):
+    """Extract relevant information from each of the pairs of genes considered as potential HGTs in `pairs_df`
+
+    Parameters
+    ----------
+    pairs_df : pandas.Dataframe
+
+        dataframe with rows for every pair of genes and columns like:
+
+        ("family", "gene A", "gene B", "sequence identity", "threshold 95.0", "threshold 97.0", "threshold 99.0", "taxa A", "taxa B", "groupings", "direction 95.0", "log 95.0", ...)
+
+    Returns
+    ----------
+    return_dict : dict
+        dict with items for every pair, and every item with keys("direction", "donor or geneA", 
+        "target or geneB", "highest threshold passed") 
+
+    """
+
+    return_dict = {}
+    for k, v in pairs_df.to_dict('index').items():
+        return_dict[k] = {}
+
+        return_dict[k]['family'] = v['family']
+        # find highest threshold passed
+        highestThresholdPassed = max([float(thr.split()[1]) for thr in v.keys(
+        ) if thr.startswith("threshold") and v[thr] == True])
+        directionOfHighestThresholdPassed = int(v["direction " +
+                                              str(highestThresholdPassed)])
+        logger.debug(v["family"] + " " + str(k) + " " + str(highestThresholdPassed) + " " + str(
+            directionOfHighestThresholdPassed) + " | " + json.dumps({k: v for k, v in v.items() if k.startswith("direction")}))
+        # return_dict[k] = {"donor or geneA"}
+        if directionOfHighestThresholdPassed == -1:
+            return_dict[k]["donor or geneA"] = v["gene B"]
+            return_dict[k]["target or geneB"] = v["gene A"]
+            directionOfHighestThresholdPassed = 1
+        elif directionOfHighestThresholdPassed in [0, 1]:
+            return_dict[k]["donor or geneA"] = v["gene A"]
+            return_dict[k]["target or geneB"] = v["gene B"]
+        elif directionOfHighestThresholdPassed == 2:
+            continue    # if direction is 2 that means the direction need not be identified because both taxa have been acceptors of the gene before already and this time it is not a valid HGT event again.
+        else:
+            e = 'Something went wrong while processing pairs in `process_pairs()`'
+            logger.error(e+":\n "+str(directionOfHighestThresholdPassed) +
+                         json.dumps({k: v for k, v in v.items() if k.startswith("direction")}))
+            raise Exception(e)
+
+        return_dict[k]['direction'] = directionOfHighestThresholdPassed
+        return_dict[k]['highest threshold passed'] = highestThresholdPassed
+
+    return pd.DataFrame.from_dict(return_dict, orient='index', columns=['family', 'donor or geneA', 'target or geneB', 'direction', 'highest threshold passed'])

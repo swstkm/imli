@@ -84,7 +84,7 @@ def find_directions(full_tree, pair_df,
          for thr in thr_columns[1:]]
     track_df[family, "Total"] = track_df[family].sum(axis=1)
 
-    return track_df
+    return track_df, pair_df
 
 
 def combine_directions_for_this_threshold(len_all, thr_column, all_pair_data, pair_df, track_df, track_data):
