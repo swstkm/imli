@@ -117,10 +117,10 @@ def analyseCoTransfers(userArgs, gatheredHGTs, chromo_loc, allTransferPairsDf):
     directedTransfersDf = allTransferPairsDf[allTransferPairsDf['direction']==1]
 
     # l = [chromo_loc.loc[chromo_loc['gene']==i, 'contig'].values for i in directedTransfersDf['donor or geneA']]
-    directedTransfersDf['contig A'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene A']].copy()
-    directedTransfersDf['contig B'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene B']].copy()
-    directedTransfersDf['taxon A'] = directedTransfersDf['gene A'].str.split('.').str[0].copy()
-    directedTransfersDf['taxon B'] = directedTransfersDf['gene B'].str.split('.').str[0].copy()
+    directedTransfersDf['contig A'] = [chromo_loc[gene]['contig'].copy() for gene in directedTransfersDf['gene A']]
+    directedTransfersDf['contig B'] = [chromo_loc[gene]['contig'].copy() for gene in directedTransfersDf['gene B']]
+    directedTransfersDf['taxon A'] = directedTransfersDf['gene A'].copy().str.split('.').str[0]
+    directedTransfersDf['taxon B'] = directedTransfersDf['gene B'].copy().str.split('.').str[0]
 
     # Groupby the contig
     multiple = {}
