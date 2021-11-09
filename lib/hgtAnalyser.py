@@ -74,13 +74,10 @@ def analyseHGTs(userArgs, folderPath, gatheredHGTs):
     allTransferPairsDf = pd.concat([v['pairs'] for k, v in gatheredHGTs.items()])
 
     # return some stats
-    print(allTransferPairsDf)
-    # gatheredHGTsSummarised = pickle.loads(pickle.dumps(gatheredHGTs))
     gatheredHGTsSummarised = {k:{k1:v1 for k1,v1 in v.items() if k1!='pairs'} for k,v in gatheredHGTs.items()}
     # for fam in gatheredHGTsSummarised.keys():
     #     gatheredHGTsSummarised[fam]['pairs'] = len(gatheredHGTsSummarised[fam]['pairs'])
     gatheredHGTsSummarised = pd.DataFrame.from_dict(gatheredHGTsSummarised, orient='index')
-    print(gatheredHGTsSummarised.iloc[:,[3,-6,-5,-4,-3,-2,-1]])
 
     for thr in userArgs.IdentityThreshold:
         logger.info('Threshold: '+str(thr))
@@ -118,14 +115,12 @@ def analyseCoTransfers(userArgs, gatheredHGTs, chromo_loc, allTransferPairsDf):
 
     # get rid of transfers with no known direction information
     directedTransfersDf = allTransferPairsDf[allTransferPairsDf['direction']==1]
-    print(len(allTransferPairsDf), len(directedTransfersDf))
 
     # l = [chromo_loc.loc[chromo_loc['gene']==i, 'contig'].values for i in directedTransfersDf['donor or geneA']]
-    directedTransfersDf['contig A'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene A']]
-    directedTransfersDf['contig B'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene B']]
-    directedTransfersDf['taxon A'] = directedTransfersDf['gene A'].str.split('.').str[0]
-    directedTransfersDf['taxon B'] = directedTransfersDf['gene B'].str.split('.').str[0]
-    print(directedTransfersDf)
+    directedTransfersDf['contig A'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene A']].copy()
+    directedTransfersDf['contig B'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene B']].copy()
+    directedTransfersDf['taxon A'] = directedTransfersDf['gene A'].str.split('.').str[0].copy()
+    directedTransfersDf['taxon B'] = directedTransfersDf['gene B'].str.split('.').str[0].copy()
 
     # Groupby the contig
     multiple = {}

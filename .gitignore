@@ -1,7 +1,7 @@
 # Data & Results
 results/
 data/*
-!Data/ExampleData/Example.zip
+!data/ExampleData.zip
 
 # IDE
 .idea/
