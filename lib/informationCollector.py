@@ -9,7 +9,7 @@ from os import environ
 import json
 
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__+'gatherlog')
 
 #########################################################################
 
@@ -149,14 +149,22 @@ def count_numbers_of_individuals_per_family(tax_rank, tax_table):
 
 
 def process_gene_family(poolArgs):
-    """Process one family at a time. Create a pandas Df for each family
+    """function for process pool of multiprocessing.Pool
 
-    Args:
-        poolArgs (tuple): tuple of the form: (familyID, treesDict, taxGroupings_Df, userArgs)
+    Parameters
+    ----------
+    poolArgs : tuple
+        info of ((familyID, geneTree), taxGroupings_Df, userArgsFromUserInput, (individualsPerTaxonomicGrouping, taxonomyDictForAllTaxaInInput))
 
-    Returns:
-
+    Returns
+    -------
+    familyID : string
+        gene family ID
+    thisFamily_Dict : dict
+        information of this family with familyID, geneTree, HGT_pairs_in_a_DataFrame, geneMembers, etc
     """
+    
+    
     chkpt1 = time.time()
     geneTreeTuple, taxGroupings_Df, userArgs, taxtableArgs = poolArgs
     individuals_per_grouping, tax_dict = taxtableArgs
@@ -215,6 +223,7 @@ def process_gene_family(poolArgs):
         track_df=tracking_df
     )
     thisFamily_Dict['pairs'] = pair_df
+    logger.debug(pair_df.columns)
 
     # process pair_df for this family
     # for every pair, return dict with keys:
@@ -352,9 +361,8 @@ def process_pairs(pairs_df):
 
     Returns
     ----------
-    return_dict : dict
-        dict with items for every pair, and every item with keys("direction", "donor or geneA", 
-        "target or geneB", "highest threshold passed") 
+    return_dict : pandas.DataFrame
+        Df with items for every pair, and every item with columns ['family', 'gene A', 'gene B', 'direction', 'highest threshold passed', 'sequence identity']
 
     """
 
@@ -367,17 +375,17 @@ def process_pairs(pairs_df):
         highestThresholdPassed = max([float(thr.split()[1]) for thr in v.keys(
         ) if thr.startswith("threshold") and v[thr] == True])
         directionOfHighestThresholdPassed = int(v["direction " +
-                                              str(highestThresholdPassed)])
+                                                  str(highestThresholdPassed)])
         logger.debug(v["family"] + " " + str(k) + " " + str(highestThresholdPassed) + " " + str(
             directionOfHighestThresholdPassed) + " | " + json.dumps({k: v for k, v in v.items() if k.startswith("direction")}))
         # return_dict[k] = {"donor or geneA"}
         if directionOfHighestThresholdPassed == -1:
-            return_dict[k]["donor or geneA"] = v["gene B"]
-            return_dict[k]["target or geneB"] = v["gene A"]
+            return_dict[k]["gene A"] = v["gene B"]
+            return_dict[k]["gene B"] = v["gene A"]
             directionOfHighestThresholdPassed = 1
         elif directionOfHighestThresholdPassed in [0, 1]:
-            return_dict[k]["donor or geneA"] = v["gene A"]
-            return_dict[k]["target or geneB"] = v["gene B"]
+            return_dict[k]["gene A"] = v["gene A"]
+            return_dict[k]["gene B"] = v["gene B"]
         elif directionOfHighestThresholdPassed == 2:
             continue    # if direction is 2 that means the direction need not be identified because both taxa have been acceptors of the gene before already and this time it is not a valid HGT event again.
         else:
@@ -388,5 +396,6 @@ def process_pairs(pairs_df):
 
         return_dict[k]['direction'] = directionOfHighestThresholdPassed
         return_dict[k]['highest threshold passed'] = highestThresholdPassed
+        return_dict[k]['sequence identity'] = v['sequence identity']
 
-    return pd.DataFrame.from_dict(return_dict, orient='index', columns=['family', 'donor or geneA', 'target or geneB', 'direction', 'highest threshold passed'])
+    return pd.DataFrame.from_dict(return_dict, orient='index', columns=['family', 'gene A', 'gene B', 'direction', 'highest threshold passed', 'sequence identity'])

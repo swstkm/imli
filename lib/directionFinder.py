@@ -4,7 +4,7 @@ from functools import reduce
 import logging
 
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger('gatherlog')
 # ______________________________________________________________________________________________________________________
 
 
@@ -193,7 +193,6 @@ def find_direction_for_this_pair(pair, groups, full_tree, individuals_per_rank, 
     unknown_dict = {pair[0]: 0, pair[1]: 0}
     acc_checker = 0  # negative = member a // positive = member b; closer to 0 = unknown, further = was acceptor
     #                  -> was (potentially) already acceptor -> not possible again!
-
 
     #################
 

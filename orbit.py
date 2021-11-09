@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 
-from lib import informationCollector
+from lib import informationCollector, hgtAnalyser
 import argparse
 from pathlib import Path
 import time
 import logging
 import pandas as pd
+import pickle
 
 
 ###############################
@@ -116,13 +117,25 @@ def main():
     if 'g' in args.Mode:
 
         logger.info('starting "gather" mode processes')
-        # 0. Ensure folder structure exists
-        # parents=True: creates parents if necessary
-        folder_g.mkdir(parents=True, exist_ok=True)
 
         gatheredHGTs = informationCollector.gather_hgts(args)
         with open(Path(folder, args.ProjectName + '.transfers'), 'w') as transfersFO:
-             transfersFO.write(pd.concat([v['pairs'] for k,v in gatheredHGTs.items()]).to_csv(index=False))
+            transfersFO.write(pd.concat(
+                [v['pairs'] for k, v in gatheredHGTs.items()]).to_csv(index=False))
+        with open(Path(folder, args.ProjectName + '.allGatheredInfo.pickle'), 'wb') as gatherPickleFO:
+            pickle.dump(gatheredHGTs, gatherPickleFO)
+
+    # C. If program should analyse data
+    if "a" in args.Mode:
+        if "g" not in args.Mode:
+            with open(Path(folder, args.ProjectName + '.allGatheredInfo.pickle'), 'rb') as pickledFO:
+                gatheredHGTs = pickle.load(pickledFO)
+        analyzedHGTs, coTransfersDfs = hgtAnalyser.analyseHGTs(args, folder, gatheredHGTs)
+        with open(Path(folder, args.ProjectName + '.allAnalysed.pickle'), 'wb') as analysedPickleFO:
+            pickle.dump(analyzedHGTs, analysedPickleFO)
+        with open(Path(folder, args.ProjectName + '.cotransfers.pickle'), 'wb') as cotransfersPickleFO:
+            pickle.dump(coTransfersDfs, cotransfersPickleFO)
+
 
 
 if __name__ == '__main__':

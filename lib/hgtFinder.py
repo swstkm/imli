@@ -1,5 +1,10 @@
 import pandas as pd
 import numpy as np
+import logging
+
+logger = logging.getLogger(__name__+'gatherlog')
+
+#########################################################################
 
 
 def find_HGTs(pair_df, userArgs, family, tax_table):
@@ -52,8 +57,13 @@ def find_HGTs(pair_df, userArgs, family, tax_table):
     # OrderedSet -> if same grouping only one entry, if not the same then two entries -> easy check later on
     # additionally: ordered -> can still map the groupings to the members later
     # check for the grouping via the species ID (which is only the first part of the entry, therefore split)
-    pair_df["taxa A"] = pair_df["gene A"].apply(lambda x:tax_table.loc[int(x.split(".")[0])][taxaRankIndex])
-    pair_df["taxa B"] = pair_df["gene B"].apply(lambda x:tax_table.loc[int(x.split(".")[0])][taxaRankIndex])
+    pair_df["taxa A"] = pair_df["gene A"].apply(
+        lambda x: tax_table.loc[int(x.split(".")[0])][taxaRankIndex])
+    pair_df["taxa B"] = pair_df["gene B"].apply(
+        lambda x: tax_table.loc[int(x.split(".")[0])][taxaRankIndex])
+    # if the field is blank in the CSV file, pandas would have added a 0 there, so drop those pairs.
+    pair_df = pair_df.loc[~(pair_df==0).any(axis=1)].copy()
+    logger.debug(pair_df.to_string())
 
     pair_df['groupings'] = list(zip(pair_df['taxa A'], pair_df['taxa B']))
     ############
@@ -69,4 +79,3 @@ def find_HGTs(pair_df, userArgs, family, tax_table):
     pair_df.drop(columns="different grouping", inplace=True)
 
     return pair_df
-
