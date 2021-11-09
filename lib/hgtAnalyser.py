@@ -31,24 +31,25 @@ def analyseHGTs(userArgs, folderPath, gatheredHGTs):
 
     gatheredHGTs : dict
         similar to gatheredHGTs in input, but with additional info of PPI, median gene size, etc for every family
-    
+
     coTransferDFs : pandas.DataFrame
         dict('A':pd.DataFrame, 'B':pd.DataFrame)
         dict with dataframes about co-transferred genes for every contig in the index. Dataframe mapped to 'A' is for contigs which are donors of the genes and the genes are neighbor pairs. Similarly for 'B' except the contigs are the target/recipient of the genes in the HGT.
     """
 
-
     # 1. Read in mapping
     # index = gene families (multiple times), only column = COGs
     with open(userArgs.Mapping, 'r') as mappingFO:
-        nog2COGmapping = {i.strip().split()[1]:i.strip().split()[2] for i in mappingFO.readlines()}
+        nog2COGmapping = {i.strip().split()[1]: i.strip().split()[
+            2] for i in mappingFO.readlines()}
     # 2. Read in combined association scores
     # index = family pair member 1 COG, cols: member 2 COG, score
     scores = pd.read_csv(userArgs.Interaction, delimiter=' ', index_col=0, names=[
                          "mem1COG", "mem2COG", "score"])
     # filter COGs above InteractionThreshold, which is a measure of confidence in whether the COGs interact or not
     scoresFiltered = scores[scores["score"] >= userArgs.InteractionThreshold]
-    interactionCounts = scoresFiltered.groupby(["mem1COG"])["mem2COG"].count().to_dict()    # PPI dict for COG -> PPI mapping
+    interactionCounts = scoresFiltered.groupby(
+        ["mem1COG"])["mem2COG"].count().to_dict()    # PPI dict for COG -> PPI mapping
 
     # 3a. Read in gene chromosome localisation
     chromo_loc = pd.read_csv(userArgs.ChromosomePosition, delimiter='\t',
@@ -69,25 +70,33 @@ def analyseHGTs(userArgs, folderPath, gatheredHGTs):
             thisFamPPI = interactionCounts[nog2COGmapping[gatheredHGTs[fam]['ID']]]
         else:
             thisFamPPI = 0
-        gatheredHGTs[fam]['PPI ' + str(userArgs.InteractionThreshold)] = thisFamPPI
+        gatheredHGTs[fam]['PPI ' +
+                          str(userArgs.InteractionThreshold)] = thisFamPPI
 
-    allTransferPairsDf = pd.concat([v['pairs'] for k, v in gatheredHGTs.items()])
+    allTransferPairsDf = pd.concat([v['pairs']
+                                   for k, v in gatheredHGTs.items()])
 
     # return some stats
-    gatheredHGTsSummarised = {k:{k1:v1 for k1,v1 in v.items() if k1!='pairs'} for k,v in gatheredHGTs.items()}
+    gatheredHGTsSummarised = {k: {k1: v1 for k1, v1 in v.items(
+    ) if k1 != 'pairs'} for k, v in gatheredHGTs.items()}
     # for fam in gatheredHGTsSummarised.keys():
     #     gatheredHGTsSummarised[fam]['pairs'] = len(gatheredHGTsSummarised[fam]['pairs'])
-    gatheredHGTsSummarised = pd.DataFrame.from_dict(gatheredHGTsSummarised, orient='index')
+    gatheredHGTsSummarised = pd.DataFrame.from_dict(
+        gatheredHGTsSummarised, orient='index')
 
     for thr in userArgs.IdentityThreshold:
         logger.info('Threshold: '+str(thr))
-        ppi_r, ppi_r_pval = stats.pearsonr(gatheredHGTsSummarised['HEs '+str(thr)].values, gatheredHGTsSummarised['PPI ' + str(userArgs.InteractionThreshold)].values)
-        logger.info('\nPPI correlation: \n\tPearson r, pval: '+str(round(ppi_r, 3))+' '+str(np.format_float_scientific(ppi_r_pval, precision=3)))
-        ppi_rho, ppi_rho_pval = stats.spearmanr(gatheredHGTsSummarised['HEs '+str(thr)].values, gatheredHGTsSummarised['PPI ' + str(userArgs.InteractionThreshold)].values)
-        logger.info('\nPPI correlation: \n\tSpearman r, pval: '+str(round(ppi_rho, 3))+' '+str(np.format_float_scientific(ppi_rho_pval, precision=3)))
+        ppi_r, ppi_r_pval = stats.pearsonr(gatheredHGTsSummarised['HEs '+str(
+            thr)].values, gatheredHGTsSummarised['PPI ' + str(userArgs.InteractionThreshold)].values)
+        logger.info('\nPPI correlation: \n\tPearson r, pval: '+str(round(ppi_r, 3)
+                                                                   )+' '+str(np.format_float_scientific(ppi_r_pval, precision=3)))
+        ppi_rho, ppi_rho_pval = stats.spearmanr(gatheredHGTsSummarised['HEs '+str(
+            thr)].values, gatheredHGTsSummarised['PPI ' + str(userArgs.InteractionThreshold)].values)
+        logger.info('\nPPI correlation: \n\tSpearman r, pval: '+str(round(ppi_rho, 3)
+                                                                    )+' '+str(np.format_float_scientific(ppi_rho_pval, precision=3)))
 
-
-    coTransfersDfs = analyseCoTransfers(userArgs, gatheredHGTs, chromo_locD, allTransferPairsDf)
+    coTransfersDfs = analyseCoTransfers(
+        userArgs, gatheredHGTs, chromo_locD, allTransferPairsDf)
 
     return gatheredHGTs, coTransfersDfs
 
@@ -112,28 +121,35 @@ def analyseCoTransfers(userArgs, gatheredHGTs, chromo_loc, allTransferPairsDf):
         dict with dataframes about co-transferred genes for every contig in the index. Dataframe mapped to 'A' is for contigs which are donors of the genes and the genes are neighbor pairs. Similarly for 'B' except the contigs are the target/recipient of the genes in the HGT.
     """
 
-
     # get rid of transfers with no known direction information
-    directedTransfersDf = allTransferPairsDf[allTransferPairsDf['direction']==1]
+    directedTransfersDf = allTransferPairsDf[allTransferPairsDf['direction'] == 1].copy()
 
     # l = [chromo_loc.loc[chromo_loc['gene']==i, 'contig'].values for i in directedTransfersDf['donor or geneA']]
-    directedTransfersDf['contig A'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene A']].copy()
-    directedTransfersDf['contig B'] = [chromo_loc[gene]['contig'] for gene in directedTransfersDf['gene B']].copy()
-    directedTransfersDf['taxon A'] = directedTransfersDf['gene A'].str.split('.').str[0].copy()
-    directedTransfersDf['taxon B'] = directedTransfersDf['gene B'].str.split('.').str[0].copy()
+    directedTransfersDf.loc[:, 'contig A'] = [chromo_loc[gene]['contig']
+                                       for gene in directedTransfersDf.loc[:, 'gene A']]
+    directedTransfersDf.loc[:, 'contig B'] = [chromo_loc[gene]['contig']
+                                       for gene in directedTransfersDf.loc[:, 'gene B']]
+    directedTransfersDf.loc[:, 'taxon A'] = directedTransfersDf.loc[:,
+                                                             'gene A'].str.split('.').str[0]
+    directedTransfersDf.loc[:, 'taxon B'] = directedTransfersDf.loc[:,
+                                                             'gene B'].str.split('.').str[0]
 
     # Groupby the contig
     multiple = {}
     for ab in ['A', 'B']:
-        multiple[ab] = directedTransfersDf.groupby(by='contig '+ab).apply(lambda x: findCoTransferInfo(userArgs, x, ab, chromo_loc))
+        multiple[ab] = directedTransfersDf.groupby(
+            by='contig '+ab).apply(lambda x: findCoTransferInfo(userArgs, x, ab, chromo_loc))
 
     for k in multiple.keys():
         # Get percent on how many are co-transported out of the neighbors
-        multiple[k]["co-traveling"] = multiple[k]["together"] / multiple[k]["neighbor pairs"]
+        multiple[k]["co-traveling"] = multiple[k]["together"] / \
+            multiple[k]["neighbor pairs"]
         # Reduce to groups containing at least one neighboring pair
-        multiple[k] = multiple[k].dropna(axis="index", how="any", subset=["co-traveling"])
+        multiple[k] = multiple[k].dropna(
+            axis="index", how="any", subset=["co-traveling"])
 
     return multiple
+
 
 def findCoTransferInfo(args, df, ab, chromo_loc):
     """lambda function for applying to pandas.DataFrame.groupby
@@ -143,7 +159,7 @@ def findCoTransferInfo(args, df, ab, chromo_loc):
     args : argparse.Namespace
         user defined inputs
     df : pandas.DataFrame
-        
+
     ab : string
         'A' for grouping df by donor contigs and checking for neighboring genes in donor contig, or 'B' for the same but in target/recipient contig
     chromo_loc : dict
@@ -155,20 +171,19 @@ def findCoTransferInfo(args, df, ab, chromo_loc):
         info for a single contig, about the number of genes ('citizens') it contains, how many of them are neighbors, and how many of the neighbors are transferred together to the same target taxon/taxa
     """
 
-
     # 1. Get different genes on contig
     genes = list(set(df["gene "+ab]))
-    if ab=='A':
-        ba='B'
+    if ab == 'A':
+        ba = 'B'
     else:
-        ba='A'
+        ba = 'A'
 
     # 2. Check if more than one different gene is on this contig
     if len(genes) <= 1:
         return pd.Series(data=[len(genes), 0, 0], index=["citizens", "neighbor pairs", "together"])
 
-    neighbors=0
-    together=0
+    neighbors = 0
+    together = 0
 
     for i, gene1 in enumerate(genes[:-1]):
         for gene2 in genes[i+1:]:
@@ -180,11 +195,13 @@ def findCoTransferInfo(args, df, ab, chromo_loc):
             if geneDistance <= args.NeighborDistance:
                 neighbors += 1
 
-                targets1 = np.unique(df[df.loc[:, 'gene '+ab]==gene1]['taxon '+ba].values)
-                targets2 = np.unique(df[df.loc[:, 'gene '+ab]==gene2]['taxon '+ba].values)
+                targets1 = np.unique(
+                    df[df.loc[:, 'gene '+ab] == gene1]['taxon '+ba].values)
+                targets2 = np.unique(
+                    df[df.loc[:, 'gene '+ab] == gene2]['taxon '+ba].values)
 
-                # if there's at least one set of targets among the 
+                # if there's at least one set of targets among the
                 if np.array_equal(targets1, targets2):
-                    together+=1
+                    together += 1
 
     return pd.Series(data=[len(genes), neighbors, together], index=["citizens", "neighbor pairs", "together"])

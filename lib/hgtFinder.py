@@ -62,7 +62,7 @@ def find_HGTs(pair_df, userArgs, family, tax_table):
     pair_df["taxa B"] = pair_df["gene B"].apply(
         lambda x: tax_table.loc[int(x.split(".")[0])][taxaRankIndex])
     # if the field is blank in the CSV file, pandas would have added a 0 there, so drop those pairs.
-    pair_df = pair_df.loc[~(pair_df==0).any(axis=1)].copy()
+    pair_df = pair_df.loc[~(pair_df.loc[:, ['taxa A', 'taxa B']].copy()==0).any(axis=1)].copy()
 
     pair_df['groupings'] = list(zip(pair_df['taxa A'], pair_df['taxa B']))
     ############
