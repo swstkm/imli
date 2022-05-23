@@ -12,8 +12,9 @@ import sys
 import argparse
 import logging
 from os.path import basename
+from os import makedirs
 import time
-from datetime import timedelta
+from datetime import timedelta, datetime
 
 
 def findSeqIdentities(alignment_in):
@@ -22,39 +23,46 @@ def findSeqIdentities(alignment_in):
     logger.debug('NOG ID is '+str(NOGID))
     alignment = AlignIO.read(alignment_in, "fasta")   # read the alignment from the MSA filepath which is `alignment_in`
 
-    # for all aligned sequence pairs
-    # (lower matrix triangle, change for j loop if full matrix is needed):
-    for i in range(len(alignment)):
-        for j in range(i+1, len(alignment)):
+    with open('monitorProgress_tempdir/' + str(NOGID)+'.templog', 'w') as templogFO:
+
+        # for all aligned sequence pairs
+        # (lower matrix triangle, change for j loop if full matrix is needed):
+        for i in range(len(alignment)):
             alnseq1 = alignment[i]
-            alnseq2 = alignment[j]
-
             id1 = alnseq1.id
-            id2 = alnseq2.id
             seq1 = alnseq1.seq
-            seq2 = alnseq2.seq
-
-            # calculate pairwise identity
-            ident = 0    # identical amino acid
-            sub=0    # substitutions
-            ins=0    # insertions/deletions
-            for k in range(len(seq1)):
-                if (seq1[k] != '-') or (seq2[k] != '-') : # if either character is non gap
-                    if (seq1[k] == seq2[k]) : # if characters are identical (can't both be gaps)
-                        ident += 1
-                    # if characters are non-identical, then either either it's an insertion, deletion, or substitution of an amino acid residue
-                    elif (seq1[k] != seq2[k]):
-                        sub += 1    # all insertions/deletions are counted as substitutions also
-                        if '-' in [seq1[k],seq2[k]]:    # if either of characters are gaps
-                            ins += 1    # count it as insertion/deletion
-                        # print(seq1[k], '->', seq2[k])
+            templogFO.write(str(datetime.now()) + ': processing pairs where first id is: '+str(id1) + '\n')
+            templogFO.write(str(datetime.now()) + ': number of pairs will be: ' + str(len(range(i+1, len(alignment)))) + '\n')
+            for j in range(i+1, len(alignment)):
+                
+                alnseq2 = alignment[j]
+                id2 = alnseq2.id
+                seq2 = alnseq2.seq
                 
 
-            # calculate percentage sequence identity w.r.t the len of shorter sequence
-            # plus insertions and deletion (internal gaps)
-            ident = 100 * ident / (min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))]) + ins) 
+                # calculate pairwise identity
+                ident = 0    # identical amino acid
+                sub=0    # substitutions
+                ins=0    # insertions/deletions
+                for k in range(len(seq1)):
+                    if (seq1[k] != '-') or (seq2[k] != '-') : # if either character is non gap
+                        if (seq1[k] == seq2[k]) : # if characters are identical (can't both be gaps)
+                            ident += 1
+                        # if characters are non-identical, then either either it's an insertion, deletion, or substitution of an amino acid residue
+                        elif (seq1[k] != seq2[k]):
+                            sub += 1    # all insertions/deletions are counted as substitutions also
+                            if '-' in [seq1[k],seq2[k]]:    # if either of characters are gaps
+                                ins += 1    # count it as insertion/deletion
+                            # print(seq1[k], '->', seq2[k])
+                    
 
-            seqIdentities.append((NOGID, id1, id2, ident, sub, ins, min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))])))
+                # calculate percentage sequence identity w.r.t the len of shorter sequence
+                # plus insertions and deletion (internal gaps)
+                ident = 100 * ident / (min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))]) + ins) 
+
+                seqIdentities.append((NOGID, id1, id2, ident, sub, ins, min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))])))
+            templogFO.write(str(datetime.now()) + ': processed pairs where first id is: '+str(id1) + '\n')
+
     return seqIdentities
 
 
@@ -89,6 +97,9 @@ if __name__ == '__main__':
     console.setFormatter(formatter)
     # add the handler to the root logger
     logger.addHandler(console)
+
+    # add additional temporary logging directory for monitoring progress
+    makedirs('monitorProgress_tempdir', exist_ok=True)
 
     # file with concatenated trimmed fasta files
     # created by doing `tail -n +1 *trimmed*` in the directory `1224` after decompressing `1224_trimmed_algs.tar`
