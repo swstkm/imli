@@ -48,7 +48,7 @@ def main():
                         default="data/ExampleData/33958_sequenceIdentities",
                         help="Path to the dir with files containing the sequence identities for every pair in every gene tree: one CSV file per tree/family."
                              " Only mode g.")
-    parser.add_argument('--IdentityThreshold', '-sit', required=False, default=[95.0, 97.0, 99.0],
+    parser.add_argument('--IdentityThreshold', '-sit', required=False, default=[95.0, 97.0, 99.0, 100.0],
                         type=lambda st: sorted(
                             [float(number) for number in st.split(',')]),
                         help="List of thresholds to determine if an alignment is similar enough for possible HGT events"
@@ -56,7 +56,8 @@ def main():
     parser.add_argument('--SizeGroup', '-sg', required=False, type=int,
                         help="(Integer) Only calculate on families of a certain family size. Value must be out of "
                              "0-20.")
-    # Mode s = supplement
+
+    # mode a = analyse
     parser.add_argument('--Mapping', '-map', required=False, type=str, default="data/ExampleData/Mapping.txt",
                         help="Path to the mapping file in text format. Only mode s.")
     parser.add_argument('--Interaction', '-ia', required=False, type=str, default="data/ExampleData/Interaction.txt",
@@ -70,23 +71,16 @@ def main():
     parser.add_argument('--NeighborDistance', '-nd', required=False, type=int, default=1000,
                         help="(Integer) Distance in base pairs to determine if two genes on the same chromosome can be "
                              "regarded as neighbors. Only mode s.")
-    # Mode p = plot
-    parser.add_argument('--PlotPart', '-pp', required=False, default=["general", "basics", "thresholds", "supplements"],
-                        type=lambda x: sorted([n for n in x.split(',')]),
-                        help="What should be plotted? By default everything. general = Some general aspects. "
-                             "basics = The basics of the program aka the general part of the HE analysis. "
-                             "thresholds = Include the threshold specific basics. No effect without 'basics'."
-                             "supplements = The supplementary data (if existing).")
-
+ 
     # -> hand down the args object containing all the information
     args = parser.parse_args()
 
     # Folder to save results in
     folder = Path("./results", args.ProjectName)
-    folder_g = folder / "gatheredData"
-    folder_a = folder / "analyzedData"
-    folder_s = folder / "supplementedData"
-    folder_p = folder / "plottedData"
+    # folder_g = folder / "gatheredData"
+    # folder_a = folder / "analyzedData"
+    # folder_s = folder / "supplementedData"
+    # folder_p = folder / "plottedData"
 
     # ensure folder structure exists
     # parents=True: creates parents if necessary

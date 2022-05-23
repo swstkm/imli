@@ -163,8 +163,7 @@ def process_gene_family(poolArgs):
     thisFamily_Dict : dict
         information of this family with familyID, geneTree, HGT_pairs_in_a_DataFrame, geneMembers, etc
     """
-    
-    
+
     chkpt1 = time.time()
     geneTreeTuple, taxGroupings_Df, userArgs, taxtableArgs = poolArgs
     individuals_per_grouping, tax_dict = taxtableArgs
@@ -182,7 +181,12 @@ def process_gene_family(poolArgs):
 
     # read in pairwise seq identities file
     pair_df = pd.read_csv(userArgs.SequenceIdentities + "/" + familyID +
-                          ".csv", names=['family', 'gene A', 'gene B', 'sequence identity'])
+                          ".csv",
+                        #   names=["family", "gene A", "gene B", "sequence identity",
+                                #  "substitutions insertions and deletions", "insertions/deletions", "aa length of smaller gene"]
+                          )
+
+    logger.debug(pair_df.iloc[:10,:])
 
     pair_df = hgtFinder.find_HGTs(pair_df, userArgs, familyID, taxGroupings_Df)
     logger.debug('HGTs processed for family ID '+familyID)
@@ -222,14 +226,22 @@ def process_gene_family(poolArgs):
         tax_dict=tax_dict,
         track_df=tracking_df
     )
-    thisFamily_Dict['pairs'] = pair_df
-    logger.debug(pair_df.columns)
+    thisFamily_Dict['tracking df'] = tracking_df
+    thisFamily_Dict['pairs big df'] = pair_df
+    # note that till here the direction being -1 means gene B is donor, and A is recipient,
+    # and vice versa for direction being 1. If direction is 0 then it is unknown.
 
-    # process pair_df for this family
+    logger.debug(familyID+' : pairs have been processed')
+    # logger.debug(pair_df.columns)
+
+    # summarize pair_df for this family
     # for every pair, return dict with keys:
     # (direction, donor/geneA, receiver/geneB, highestThresholdPassed)
-    thisFamily_Dict['pairs'] = process_pairs(thisFamily_Dict['pairs'])
-    # returnDict = process_pairs(thisFamily_Dict['pairs'])
+    thisFamily_Dict['pairs'] = summarize_pairs(thisFamily_Dict['pairs big df'])
+
+
+    # note that from here onwards if direction is 1 then A is donor,
+    # but if direction is 0 then we don't know the direction. There is no direction -1.
 
     return familyID, thisFamily_Dict
 
@@ -348,7 +360,7 @@ def get_rate_of_otu_groupings(tax_dict, otu_list, family):
     return rates
 
 
-def process_pairs(pairs_df):
+def summarize_pairs(pairs_df):
     """Extract relevant information from each of the pairs of genes considered as potential HGTs in `pairs_df`
 
     Parameters
@@ -366,7 +378,8 @@ def process_pairs(pairs_df):
 
     """
 
-    return_dict = {}
+    return_dict = {}    # initialise the dict to be returned
+    # for index and pair (index is an int)
     for k, v in pairs_df.to_dict('index').items():
         return_dict[k] = {}
 
@@ -378,18 +391,31 @@ def process_pairs(pairs_df):
                                                   str(highestThresholdPassed)])
         logger.debug(v["family"] + " " + str(k) + " " + str(highestThresholdPassed) + " " + str(
             directionOfHighestThresholdPassed) + " | " + json.dumps({k: v for k, v in v.items() if k.startswith("direction")}))
-        # return_dict[k] = {"donor or geneA"}
+
+        # swap gene A and B such that in the final dict, if direction is 1 then A is donor,
+        # but if direction is 0 then we don't know the direction.
+        # Essentially, get rid of direction -1 for ease of use
         if directionOfHighestThresholdPassed == -1:
             return_dict[k]["gene A"] = v["gene B"]
             return_dict[k]["gene B"] = v["gene A"]
+
+            return_dict[k]["taxa A"] = v["taxa B"]
+            return_dict[k]["taxa B"] = v["taxa A"]
             directionOfHighestThresholdPassed = 1
         elif directionOfHighestThresholdPassed in [0, 1]:
             return_dict[k]["gene A"] = v["gene A"]
             return_dict[k]["gene B"] = v["gene B"]
+
+            return_dict[k]["taxa A"] = v["taxa A"]
+            return_dict[k]["taxa B"] = v["taxa B"]
         elif directionOfHighestThresholdPassed == 2:
-            continue    # if direction is 2 that means the direction need not be identified because both taxa have been acceptors of the gene before already and this time it is not a valid HGT event again.
+            # if direction is 2 that means the direction need not be identified because both taxa have been acceptors of the gene before already and this time it is not a valid HGT event again.
+
+            # remove key from dict and continue
+            # return_dict.pop(k, None)
+            continue    
         else:
-            e = 'Something went wrong while processing pairs in `process_pairs()`'
+            e = 'Something went wrong while processing pairs in `summarize_pairs()`'
             logger.error(e+":\n "+str(directionOfHighestThresholdPassed) +
                          json.dumps({k: v for k, v in v.items() if k.startswith("direction")}))
             raise Exception(e)
@@ -398,4 +424,8 @@ def process_pairs(pairs_df):
         return_dict[k]['highest threshold passed'] = highestThresholdPassed
         return_dict[k]['sequence identity'] = v['sequence identity']
 
-    return pd.DataFrame.from_dict(return_dict, orient='index', columns=['family', 'gene A', 'gene B', 'direction', 'highest threshold passed', 'sequence identity'])
+        return_dict[k]['substitutions and indels'] = v['substitutions insertions and deletions']
+        return_dict[k]['indels'] = v['insertions']
+        return_dict[k]['aa length of smaller gene'] = v['aa length of smaller gene']
+
+    return pd.DataFrame.from_dict(return_dict, orient='index', columns=['family', 'gene A', 'gene B', 'taxa A', 'taxa B', 'direction', 'highest threshold passed', 'sequence identity', 'substitutions and indels', 'indels', 'aa length of smaller gene'])

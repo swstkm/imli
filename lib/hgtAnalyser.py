@@ -121,10 +121,12 @@ def analyseCoTransfers(userArgs, gatheredHGTs, chromo_loc, allTransferPairsDf):
         dict with dataframes about co-transferred genes for every contig in the index. Dataframe mapped to 'A' is for contigs which are donors of the genes and the genes are neighbor pairs. Similarly for 'B' except the contigs are the target/recipient of the genes in the HGT.
     """
 
-    # get rid of transfers with no known direction information
+    # get rid of transfers with no known direction information: gene A is always the donor
     directedTransfersDf = allTransferPairsDf[allTransferPairsDf['direction'] == 1].copy()
 
     # l = [chromo_loc.loc[chromo_loc['gene']==i, 'contig'].values for i in directedTransfersDf['donor or geneA']]
+    
+    # find contig and taxon information for 'gene A' and 'gene B'
     directedTransfersDf.loc[:, 'contig A'] = [chromo_loc[gene]['contig']
                                        for gene in directedTransfersDf.loc[:, 'gene A']]
     directedTransfersDf.loc[:, 'contig B'] = [chromo_loc[gene]['contig']
@@ -134,7 +136,7 @@ def analyseCoTransfers(userArgs, gatheredHGTs, chromo_loc, allTransferPairsDf):
     directedTransfersDf.loc[:, 'taxon B'] = directedTransfersDf.loc[:,
                                                              'gene B'].str.split('.').str[0]
 
-    # Groupby the contig
+    # Groupby the contig and apply lambda fn to find the number of neighbors that have been co-transferred
     multiple = {}
     for ab in ['A', 'B']:
         multiple[ab] = directedTransfersDf.groupby(
@@ -185,9 +187,10 @@ def findCoTransferInfo(args, df, ab, chromo_loc):
     neighbors = 0
     together = 0
 
+    # loop over every pair of genes possible
     for i, gene1 in enumerate(genes[:-1]):
         for gene2 in genes[i+1:]:
-            # A. Get Series object for positions
+            # A. Get start and end positions
             start1, end1 = chromo_loc[gene1]['start'], chromo_loc[gene1]['end']
             start2, end2 = chromo_loc[gene2]['start'], chromo_loc[gene2]['end']
 
@@ -195,6 +198,10 @@ def findCoTransferInfo(args, df, ab, chromo_loc):
             if geneDistance <= args.NeighborDistance:
                 neighbors += 1
 
+                # the variable here is called `targets` but these are donors when ab=='A'
+                # when ab=='A' we are looking at how many neighbors in the donor contig
+                #  are co-transferred genes, but when ab=='B' then we are looking at the
+                #  neighbors in the target contig instead of the donor contig
                 targets1 = np.unique(
                     df[df.loc[:, 'gene '+ab] == gene1]['taxon '+ba].values)
                 targets2 = np.unique(
