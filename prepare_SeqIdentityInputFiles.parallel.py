@@ -17,10 +17,11 @@ import time
 from datetime import timedelta, datetime
 
 
-def findSeqIdentities(alignment_in):
+def findSeqIdentities(input_args):
+    alignment_in, seqIDThreshold = input_args
     seqIdentities = []
     NOGID = basename(alignment_in).split('.')[0]    # with eggNOG, the MSA file has the NOGID as the first field if the filename is considered as a period-separated string
-    logger.debug('NOG ID is '+str(NOGID))
+    logger.debug('NOG ID '+str(NOGID) + 'is now being processed by a worker process in the multiprocessing pool')
     alignment = AlignIO.read(alignment_in, "fasta")   # read the alignment from the MSA filepath which is `alignment_in`
 
     with open('monitorProgress_tempdir/' + str(NOGID)+'.templog', 'w') as templogFO:
@@ -41,29 +42,25 @@ def findSeqIdentities(alignment_in):
                 
 
                 # calculate pairwise identity
-                ident = 0    # identical amino acid
-                sub=0    # substitutions
-                ins=0    # insertions/deletions
-                for k in range(len(seq1)):
-                    if (seq1[k] != '-') or (seq2[k] != '-') : # if either character is non gap
-                        if (seq1[k] == seq2[k]) : # if characters are identical (can't both be gaps)
-                            ident += 1
-                        # if characters are non-identical, then either either it's an insertion, deletion, or substitution of an amino acid residue
-                        elif (seq1[k] != seq2[k]):
-                            sub += 1    # all insertions/deletions are counted as substitutions also
-                            if '-' in [seq1[k],seq2[k]]:    # if either of characters are gaps
-                                ins += 1    # count it as insertion/deletion
-                            # print(seq1[k], '->', seq2[k])
-                    
+                seqZip = list(zip(seq1._data, seq2._data))
+                
+                # calculate pairwise identity
+                ident = len([i for i in seqZip if (i[0]==i[1]) and i[0]!='-'])    # identical amino acid
+                indel=len([i for i in seqZip if (i[0]!=i[1]) and ('-' in i)])    # insertion/deletion
 
                 # calculate percentage sequence identity w.r.t the len of shorter sequence
                 # plus insertions and deletion (internal gaps)
-                ident = 100 * ident / (min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))]) + ins) 
-
-                seqIdentities.append((NOGID, id1, id2, ident, sub, ins, min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))])))
+                ident = 100 * ident / (min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))]) + indel)
+                
+                if ident >= seqIDThreshold:
+                    sub=len([i for i in seqZip if (i[0]!=i[1]) and i[0]!='-' and i[1]!='-'])    # substitutions
+                    # append data
+                    seqIdentities.append((NOGID, id1, id2, ident, sub, indel, min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))])))
+                else:
+                    continue
             templogFO.write(str(datetime.now()) + ': processed pairs where first id is: '+str(id1) + '\n')
 
-    return seqIdentities
+    return (NOGID, seqIdentities)
 
 
 if __name__ == '__main__':
@@ -75,6 +72,7 @@ if __name__ == '__main__':
     parser.add_argument('--Input', '-i', required=True, type=str,
                         help="file with full-filepaths to trimmed fasta MSA files from eggNOG \n\
                         For example for taxonomy ID 1224, this is created by doing `tail -n +1 *trimmed*` in the directory `1224` after decompressing `1224_trimmed_algs.tar` in the downloaded data from eggNOG")
+    parser.add_argument('--Thr', '-t', default=80, required=False, type=int, help="threshold integer value for percentage sequence identity, such that gene pairs below this percentage sequence identity value are not written out to the file")
     parser.add_argument('--Output', '-o', required=True, type=str,
                         help="output dir, to contain files with columns `family, gene A, gene B, sequence identity, substitutions insertions and deletions, insertions, aa length of smaller gene`")
 
@@ -111,6 +109,8 @@ if __name__ == '__main__':
         concatF = [i.strip() for i in concatAllFObj.readlines()]
     logger.info(str(len(concatF)) +
                 ' is the number of alignment files being used')
+    # add the additional arguments to be given to the multiprocessing pool, along with concatF
+    argumentsForPool = list(zip(concatF, [args.Thr]*len(concatF)))
 
     # multiprocessing settings
     # set fraction threads as max number of threads to be used for multiprocessing
@@ -122,14 +122,19 @@ if __name__ == '__main__':
     pool = mp.Pool(processes=maxThreads)
     logger.info(str(maxThreads) + ' is the number of threads to be used')
 
-    for seqIdentitiesL in pool.imap(findSeqIdentities, concatF):
-        foutName = args.Output + '/' + seqIdentitiesL[0][0] + ".csv"
-        with open(foutName, 'w') as seqIdentitiesFObj:
-            outF = csv.writer(seqIdentitiesFObj, quoting=csv.QUOTE_ALL)
-            logger.info('outF is ' + str(outF) + ' with filename: ' + foutName)
-            outF.writerow(("family", "gene A", "gene B", "sequence identity", "substitutions insertions and deletions", "insertions", "aa length of smaller gene"))
-            outF.writerows(seqIdentitiesL)
-            logger.info('finished till ' + str(seqIdentitiesL[0][0]))
+    for returnedValue in pool.imap(findSeqIdentities, argumentsForPool):
+        nogID, seqIdentitiesReturned = returnedValue
+        if seqIdentitiesReturned == []:
+            logger.info(nogID + ' has no pairs above threshold. Skipping this gene family.')
+            continue
+        else:
+            foutName = args.Output + '/' + nogID + ".csv"
+            with open(foutName, 'w') as seqIdentitiesFObj:
+                outF = csv.writer(seqIdentitiesFObj, quoting=csv.QUOTE_ALL)
+                logger.info('Writing output for ' + nogID + ' to filename: ' + foutName)
+                outF.writerow(("family", "gene A", "gene B", "sequence identity", "substitutions", "insertions", "aa length of smaller gene"))
+                outF.writerows(seqIdentitiesReturned)
+                logger.info('finished till ' + str(nogID))
 
     logger.info('Process time taken from start to finish: ' +
                 str(timedelta(seconds=time.time() - start_time)) )
