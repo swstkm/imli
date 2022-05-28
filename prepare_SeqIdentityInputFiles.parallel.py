@@ -21,7 +21,7 @@ def findSeqIdentities(input_args):
     alignment_in, seqIDThreshold = input_args
     seqIdentities = []
     NOGID = basename(alignment_in).split('.')[0]    # with eggNOG, the MSA file has the NOGID as the first field if the filename is considered as a period-separated string
-    logger.debug('NOG ID '+str(NOGID) + ' is now being processed ')
+    logger.debug('NOG ID '+str(NOGID) + ' is now being processed')
     alignment = AlignIO.read(alignment_in, "fasta")   # read the alignment from the MSA filepath which is `alignment_in`
 
     with open('monitorProgress_tempdir/' + str(NOGID)+'.templog', 'w') as templogFO:
