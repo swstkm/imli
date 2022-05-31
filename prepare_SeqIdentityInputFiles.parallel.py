@@ -18,7 +18,7 @@ from datetime import timedelta, datetime
 
 
 def findSeqIdentities(input_args):
-    alignment_in, seqIDThreshold = input_args
+    alignment_in, seqIDThreshold, outputDir = input_args
     seqIdentities = []
     NOGID = basename(alignment_in).split('.')[0]    # with eggNOG, the MSA file has the NOGID as the first field if the filename is considered as a period-separated string
     logger.debug('NOG ID '+str(NOGID) + ' is now being processed')
@@ -60,7 +60,19 @@ def findSeqIdentities(input_args):
                     continue
             templogFO.write(str(datetime.now()) + ': processed pairs where first id is: '+str(id1) + '\n')
 
-    return (NOGID, seqIdentities)
+    if seqIdentities == []:
+        logger.info(NOGID + ' has no pairs above threshold. Skipping this gene family.')
+        return (NOGID, 88)
+    else:
+        foutName = outputDir + '/' + NOGID + ".csv"
+        with open(foutName, 'w') as seqIdentitiesFObj:
+            outF = csv.writer(seqIdentitiesFObj, quoting=csv.QUOTE_ALL)
+            logger.info('Writing output for ' + NOGID + ' to filename: ' + foutName)
+            outF.writerow(("family", "gene A", "gene B", "sequence identity", "substitutions", "insertions", "aa length of smaller gene"))
+            outF.writerows(seqIdentities)
+            logger.info('finished writing CSV file for ' + str(NOGID))
+
+    return (NOGID, 0)
 
 
 if __name__ == '__main__':
@@ -110,7 +122,7 @@ if __name__ == '__main__':
     logger.info(str(len(concatF)) +
                 ' is the number of alignment files being used')
     # add the additional arguments to be given to the multiprocessing pool, along with concatF
-    argumentsForPool = list(zip(concatF, [args.Thr]*len(concatF)))
+    argumentsForPool = list(zip(concatF, [args.Thr]*len(concatF), [args.Output]*len(concatF) ))
 
     # multiprocessing settings
     # set fraction threads as max number of threads to be used for multiprocessing
@@ -123,18 +135,14 @@ if __name__ == '__main__':
     logger.info(str(maxThreads) + ' is the number of threads to be used')
 
     for returnedValue in pool.imap(findSeqIdentities, argumentsForPool):
-        nogID, seqIdentitiesReturned = returnedValue
-        if seqIdentitiesReturned == []:
-            logger.info(nogID + ' has no pairs above threshold. Skipping this gene family.')
-            continue
+        nogID, exitCode = returnedValue
+        if exitCode==0:
+            logger.info('Processed '+str(nogID)+' :successful')
+        elif exitCode==88:
+            logger.info('Processed '+str(nogID)+' :skipped writing out because of threshold')
         else:
-            foutName = args.Output + '/' + nogID + ".csv"
-            with open(foutName, 'w') as seqIdentitiesFObj:
-                outF = csv.writer(seqIdentitiesFObj, quoting=csv.QUOTE_ALL)
-                logger.info('Writing output for ' + nogID + ' to filename: ' + foutName)
-                outF.writerow(("family", "gene A", "gene B", "sequence identity", "substitutions", "insertions", "aa length of smaller gene"))
-                outF.writerows(seqIdentitiesReturned)
-                logger.info('finished till ' + str(nogID))
+            raise Exception('incorrect exit code from worker process for ID: '+nogID)
+        
 
     logger.info('Process time taken from start to finish: ' +
                 str(timedelta(seconds=time.time() - start_time)) )
