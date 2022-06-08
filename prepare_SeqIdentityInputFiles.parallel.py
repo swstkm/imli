@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # coding: utf-8
 
 """ Calculate pairwise identities from multiple alignments:
@@ -20,9 +20,11 @@ from datetime import timedelta, datetime
 def findSeqIdentities(input_args):
     alignment_in, seqIDThreshold, outputDir = input_args
     seqIdentities = []
-    NOGID = basename(alignment_in).split('.')[0]    # with eggNOG, the MSA file has the NOGID as the first field if the filename is considered as a period-separated string
+    # with eggNOG, the MSA file has the NOGID as the first field if the filename is considered as a period-separated string
+    NOGID = basename(alignment_in).split('.')[0]
     logger.debug('NOG ID '+str(NOGID) + ' is now being processed')
-    alignment = AlignIO.read(alignment_in, "fasta")   # read the alignment from the MSA filepath which is `alignment_in`
+    # read the alignment from the MSA filepath which is `alignment_in`
+    alignment = AlignIO.read(alignment_in, "fasta")
 
     with open('monitorProgress_tempdir/' + str(NOGID)+'.templog', 'w') as templogFO:
 
@@ -32,43 +34,56 @@ def findSeqIdentities(input_args):
             alnseq1 = alignment[i]
             id1 = alnseq1.id
             seq1 = alnseq1.seq
-            templogFO.write(str(datetime.now()) + ': processing pairs where first id is: '+str(id1) + '\n')
-            templogFO.write(str(datetime.now()) + ': number of pairs will be: ' + str(len(range(i+1, len(alignment)))) + '\n')
+            templogFO.write(
+                str(datetime.now()) + ': processing pairs where first id is: '+str(id1) + '\n')
+            templogFO.write(str(datetime.now()) + ': number of pairs will be: ' +
+                            str(len(range(i+1, len(alignment)))) + '\n')
             for j in range(i+1, len(alignment)):
-                
+
                 alnseq2 = alignment[j]
                 id2 = alnseq2.id
                 seq2 = alnseq2.seq
-                
 
                 # calculate pairwise identity
                 seqZip = list(zip(seq1._data, seq2._data))
-                
+
                 # calculate pairwise identity
-                ident = len([i for i in seqZip if (i[0]==i[1]) and i[0]!='-'])    # identical amino acid
-                indel=len([i for i in seqZip if (i[0]!=i[1]) and ('-' in i)])    # insertion/deletion
+                # identical amino acid
+                ident = len([i for i in seqZip if (
+                    i[0] == i[1]) and i[0] != '-'])
+                indel = len([i for i in seqZip if (i[0] != i[1])
+                            and ('-' in i)])    # insertion/deletion
 
                 # calculate percentage sequence identity w.r.t the len of shorter sequence
                 # plus insertions and deletion (internal gaps)
-                ident = 100 * ident / (min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))]) + indel)
-                
+                ident = 100 * ident / \
+                    (min([len(str(seq1).replace('-', '')),
+                     len(str(seq2).replace('-', ''))]) + indel)
+
                 if ident >= seqIDThreshold:
-                    sub=len([i for i in seqZip if (i[0]!=i[1]) and i[0]!='-' and i[1]!='-'])    # substitutions
+                    # substitutions
+                    sub = len([i for i in seqZip if (i[0] != i[1])
+                              and i[0] != '-' and i[1] != '-'])
                     # append data
-                    seqIdentities.append((NOGID, id1, id2, ident, sub, indel, min([len(str(seq1).replace('-','')), len(str(seq2).replace('-',''))])))
+                    seqIdentities.append((NOGID, id1, id2, ident, sub, indel, min(
+                        [len(str(seq1).replace('-', '')), len(str(seq2).replace('-', ''))])))
                 else:
                     continue
-            templogFO.write(str(datetime.now()) + ': processed pairs where first id is: '+str(id1) + '\n')
+            templogFO.write(
+                str(datetime.now()) + ': processed pairs where first id is: '+str(id1) + '\n')
 
     if seqIdentities == []:
-        logger.info(NOGID + ' has no pairs above threshold. Skipping this gene family.')
+        logger.info(
+            NOGID + ' has no pairs above threshold. Skipping this gene family.')
         return (NOGID, 88)
     else:
         foutName = outputDir + '/' + NOGID + ".csv"
         with open(foutName, 'w') as seqIdentitiesFObj:
             outF = csv.writer(seqIdentitiesFObj, quoting=csv.QUOTE_ALL)
-            logger.info('Writing output for ' + NOGID + ' to filename: ' + foutName)
-            outF.writerow(("family", "gene A", "gene B", "sequence identity", "substitutions", "insertions", "aa length of smaller gene"))
+            logger.info('Writing output for ' + NOGID +
+                        ' to filename: ' + foutName)
+            outF.writerow(("family", "gene A", "gene B", "sequence identity",
+                          "substitutions", "insertions", "aa length of smaller gene"))
             outF.writerows(seqIdentities)
             logger.info('finished writing CSV file for ' + str(NOGID))
 
@@ -84,9 +99,10 @@ if __name__ == '__main__':
     parser.add_argument('--Input', '-i', required=True, type=str,
                         help="file with full-filepaths to trimmed fasta MSA files from eggNOG \n\
                         For example for taxonomy ID 1224, this is created by doing `tail -n +1 *trimmed*` in the directory `1224` after decompressing `1224_trimmed_algs.tar` in the downloaded data from eggNOG")
-    parser.add_argument('--Thr', '-t', default=80, required=False, type=int, help="threshold integer value for percentage sequence identity, such that gene pairs below this percentage sequence identity value are not written out to the file")
+    parser.add_argument('--Thr', '-t', default=80, required=False, type=int,
+                        help="threshold integer value for percentage sequence identity, such that gene pairs below this percentage sequence identity value are not written out to the file")
     parser.add_argument('--Output', '-o', required=True, type=str,
-                        help="output dir, to contain files with columns `family, gene A, gene B, sequence identity, substitutions insertions and deletions, insertions, aa length of smaller gene`")
+                        help="output dir, to contain files with columns `family, gene A, gene B, sequence identity, substitutions, insertions, aa length of smaller gene`")
 
     args = parser.parse_args()
 
@@ -122,7 +138,8 @@ if __name__ == '__main__':
     logger.info(str(len(concatF)) +
                 ' is the number of alignment files being used')
     # add the additional arguments to be given to the multiprocessing pool, along with concatF
-    argumentsForPool = list(zip(concatF, [args.Thr]*len(concatF), [args.Output]*len(concatF) ))
+    argumentsForPool = list(
+        zip(concatF, [args.Thr]*len(concatF), [args.Output]*len(concatF)))
 
     # multiprocessing settings
     # set fraction threads as max number of threads to be used for multiprocessing
@@ -136,13 +153,14 @@ if __name__ == '__main__':
 
     for returnedValue in pool.imap(findSeqIdentities, argumentsForPool):
         nogID, exitCode = returnedValue
-        if exitCode==0:
+        if exitCode == 0:
             logger.info('Processed '+str(nogID)+' :successful')
-        elif exitCode==88:
-            logger.info('Processed '+str(nogID)+' :skipped writing out because of threshold')
+        elif exitCode == 88:
+            logger.info('Processed '+str(nogID) +
+                        ' :skipped writing out because of threshold')
         else:
-            raise Exception('incorrect exit code from worker process for ID: '+nogID)
-        
+            raise Exception(
+                'incorrect exit code from worker process for ID: '+nogID)
 
     logger.info('Process time taken from start to finish: ' +
-                str(timedelta(seconds=time.time() - start_time)) )
+                str(timedelta(seconds=time.time() - start_time)))

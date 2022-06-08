@@ -4,7 +4,6 @@
 """ Prepare taxonomic grouping information file in CSV format, given an eggNOG `_members.tsv` file
 """
 
-import sys
 from ete3 import NCBITaxa
 import pandas as pd
 import csv

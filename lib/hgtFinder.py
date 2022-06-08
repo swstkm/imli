@@ -24,7 +24,7 @@ def find_HGTs(pair_df, userArgs, family, tax_table):
     """
 
     thresholds = sorted(userArgs.IdentityThreshold)
-    taxaRankIndex = userArgs.TaxRankVariant
+    taxaRank = userArgs.TaxRank
 
     # 1a. Sort pair_df by sequence identity
     pair_df.sort_values("sequence identity", axis=0,  # sort by a column not a row
@@ -58,11 +58,12 @@ def find_HGTs(pair_df, userArgs, family, tax_table):
     # additionally: ordered -> can still map the groupings to the members later
     # check for the grouping via the species ID (which is only the first part of the entry, therefore split)
     pair_df["taxa A"] = pair_df["gene A"].apply(
-        lambda x: tax_table.loc[int(x.split(".")[0])][taxaRankIndex])
+        lambda x: tax_table.loc[int(x.split(".")[0])][taxaRank])
     pair_df["taxa B"] = pair_df["gene B"].apply(
-        lambda x: tax_table.loc[int(x.split(".")[0])][taxaRankIndex])
+        lambda x: tax_table.loc[int(x.split(".")[0])][taxaRank])
     # if the field is blank in the CSV file, pandas would have added a 0 there, so drop those pairs.
-    pair_df = pair_df.loc[~(pair_df.loc[:, ['taxa A', 'taxa B']].copy()==0).any(axis=1)].copy()
+    pair_df = pair_df.loc[~(
+        pair_df.loc[:, ['taxa A', 'taxa B']].copy() == 0).any(axis=1)].copy()
 
     pair_df['groupings'] = list(zip(pair_df['taxa A'], pair_df['taxa B']))
     ############

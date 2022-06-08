@@ -5,7 +5,7 @@ from multiprocessing import Pool, cpu_count
 import dendropy as dp
 import time
 import logging
-from os import environ
+from os import environ, listdir
 import json
 
 
@@ -24,7 +24,7 @@ def gather_hgts(userArgs):
         Contains path to files and additional, user input:
         -> GeneTrees: Path to the gene tree file in TSV format.
         -> TaxGroupings: Path to CSV file with taxonomic groupings for the OTU members represented in the gene trees.
-        -> TaxRankVariant: Integer representing the taxonomic grouping the user is interested in.
+        -> TaxRank: Integer representing the taxonomic grouping the user is interested in.
         -> SequenceIdentities: Path to the file containing every pair with sequence identity in CSV format.
         -> IdentityThreshold: List of floats representing the thresholds for the similarity.
 
@@ -38,11 +38,20 @@ def gather_hgts(userArgs):
     environ['NUMEXPR_MAX_THREADS'] = str(nCPUs)
     processPool = Pool(nCPUs)
 
+    listOfNOGIDsWithSeqIDFiles = [
+        i.split('.')[0] for i in listdir(userArgs.SequenceIdentities)]
+
     # read in the trees
     with open(userArgs.GeneTrees, 'r') as gtFO:
-        geneTreeF = [i.strip().split() for i in gtFO.readlines()]
-        geneTreeF = [(k[1], k[3]) for k in geneTreeF]
-    logger.info('len of geneTreeF is: ' + str(len(geneTreeF)))
+        geneTreeF_original = [i.strip().split() for i in gtFO.readlines()]
+        # prepare (NOG_ID, geneTree) tuple for NOGs for which we have seq iD files.
+        geneTreeF = [(k[1], k[3]) for k in geneTreeF_original if k[1]
+                     in listOfNOGIDsWithSeqIDFiles]   # (NOG_ID, geneTree)
+
+        # log warning for NOGs that weren't there with CSV files of seq ids
+        logger.warning('Sequence ID files not found for the following NOGs: ' +
+                       str([k[1] for k in geneTreeF_original if not k[1] in listOfNOGIDsWithSeqIDFiles]))
+    logger.info('number of gene trees considered is: ' + str(len(geneTreeF)))
     # remove gene trees with less than 4 genes
 
     ##################################
@@ -66,7 +75,7 @@ def gather_hgts(userArgs):
     # 2a. Create DataFrame for amounts of individuals per user wished taxonomic rank
     individuals_per_grouping, tax_dict = \
         count_numbers_of_individuals_per_family(
-            userArgs.TaxRankVariant, taxGroupings_df)
+            userArgs.TaxRank, taxGroupings_df)
     ##################################
 
     ###################################
@@ -76,7 +85,7 @@ def gather_hgts(userArgs):
     # For each ID, processPool takes the corresponding tree,
     # the taxonomic grouping table, and reads in the corresponding csv file
     poolInputList = [(i, taxGroupings_df, userArgs,
-                      (individuals_per_grouping, tax_dict)) for i in geneTreeF]
+                      (individuals_per_grouping, tax_dict)) for i in geneTreeF]  # i is (NOG_ID, geneTree)
     chkpt = time.time()
 
     familiesWithNoHGTs = []
@@ -94,7 +103,7 @@ def gather_hgts(userArgs):
                 familiesWithNoHGTs.append(processOut.split()[-1])
             elif not type(processOut) == str:
                 logger.info("process for " + str(processOut[0]) +
-                            "finished after " + str(time.time()-chkpt))
+                            " finished after " + str(time.time()-chkpt))
                 familiesWithHGTs[processOut[0]] = processOut[1]
         except Exception as e:
             if isinstance(e, AttributeError):
@@ -113,6 +122,8 @@ def count_numbers_of_individuals_per_family(tax_rank, tax_table):
 
     Parameters
     ----------
+    tax_rank : (String) 
+        Taxonomic rank defined by user for which LGT shall be inferred later.
     tax_table : pandas.DataFrame
         All taxonomic ranks (names and IDs) of each individual gene.
 
@@ -127,7 +138,7 @@ def count_numbers_of_individuals_per_family(tax_rank, tax_table):
     # 2a. Create numpy array from the tax_table regarding the User Number
     # results in two lists: one with the groupings and one with the total amount of members of these groupings
     list_of_different_taxranks, diff_orgs = np.unique(
-        tax_table.iloc[:, tax_rank], return_counts=True)
+        tax_table.loc[:, tax_rank], return_counts=True)
 
     # 2b. Create placeholder list for the different gene members per ranking
     diff_mems = [-1] * len(diff_orgs)
@@ -143,7 +154,7 @@ def count_numbers_of_individuals_per_family(tax_rank, tax_table):
                                             columns=["Total"])  # column names
 
     # 4. Make dictionary from the one wished ranking
-    tax_dict = tax_table.iloc[:, tax_rank].to_dict()
+    tax_dict = tax_table.loc[:, tax_rank].to_dict()
 
     return individuals_per_grouping, tax_dict
 
@@ -182,11 +193,11 @@ def process_gene_family(poolArgs):
     # read in pairwise seq identities file
     pair_df = pd.read_csv(userArgs.SequenceIdentities + "/" + familyID +
                           ".csv",
-                        #   names=["family", "gene A", "gene B", "sequence identity",
-                                #  "substitutions insertions and deletions", "insertions/deletions", "aa length of smaller gene"]
+                          #   names=["family", "gene A", "gene B", "sequence identity",
+                          #  "substitutions", "insertions/deletions", "aa length of smaller gene"]
                           )
 
-    logger.debug(pair_df.iloc[:10,:])
+    logger.debug(pair_df.iloc[:10, :])
 
     pair_df = hgtFinder.find_HGTs(pair_df, userArgs, familyID, taxGroupings_Df)
     logger.debug('HGTs processed for family ID '+familyID)
@@ -238,7 +249,6 @@ def process_gene_family(poolArgs):
     # for every pair, return dict with keys:
     # (direction, donor/geneA, receiver/geneB, highestThresholdPassed)
     thisFamily_Dict['pairs'] = summarize_pairs(thisFamily_Dict['pairs big df'])
-
 
     # note that from here onwards if direction is 1 then A is donor,
     # but if direction is 0 then we don't know the direction. There is no direction -1.
@@ -413,7 +423,7 @@ def summarize_pairs(pairs_df):
 
             # remove key from dict and continue
             # return_dict.pop(k, None)
-            continue    
+            continue
         else:
             e = 'Something went wrong while processing pairs in `summarize_pairs()`'
             logger.error(e+":\n "+str(directionOfHighestThresholdPassed) +
@@ -424,8 +434,8 @@ def summarize_pairs(pairs_df):
         return_dict[k]['highest threshold passed'] = highestThresholdPassed
         return_dict[k]['sequence identity'] = v['sequence identity']
 
-        return_dict[k]['substitutions and indels'] = v['substitutions insertions and deletions']
-        return_dict[k]['indels'] = v['insertions']
+        return_dict[k]['substitutions'] = v['substitutions']
+        return_dict[k]['insertions'] = v['insertions']
         return_dict[k]['aa length of smaller gene'] = v['aa length of smaller gene']
 
-    return pd.DataFrame.from_dict(return_dict, orient='index', columns=['family', 'gene A', 'gene B', 'taxa A', 'taxa B', 'direction', 'highest threshold passed', 'sequence identity', 'substitutions and indels', 'indels', 'aa length of smaller gene'])
+    return pd.DataFrame.from_dict(return_dict, orient='index', columns=['family', 'gene A', 'gene B', 'taxa A', 'taxa B', 'direction', 'highest threshold passed', 'sequence identity', 'substitutions', 'insertions', 'aa length of smaller gene'])
