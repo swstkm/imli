@@ -498,12 +498,9 @@ def pairwise_substitutions_finder_subprocess(args):
     alignmentsFolder = userArgs.AlignmentsFolder
     alignmentFilePath = alignmentsFolder + familyID + '.trimmed_alg.faa'
     alignment = AlignIO.read(alignmentFilePath, "fasta")
-    # halfComparisonLength = int(userArgs.ComparisonLength / 2)
 
     # for every record in the alignment, check if the sequence length is higher than what we require
-    # then take the middle segment of length == ComparisonLength as the sequence to be used for the pairwise alignment
-    # alignmentDict = {record.id: record.seq.ungap("-")[math.ceil(len(record.seq.ungap("-"))/2) - halfComparisonLength + 1: math.ceil(len(
-        # record.seq.ungap("-"))/2) + halfComparisonLength] for record in alignment if len(record.seq.ungap("-")) > userArgs.ComparisonLength}
+    # then take the initial segment of length == ComparisonLength as the sequence to be used for the pairwise alignment
     alignmentDict = {record.id: record.seq.ungap("-") for record in alignment if len(record.seq.ungap("-")) >= userArgs.ComparisonLength}
 
     pairwiseAlignments = {}
