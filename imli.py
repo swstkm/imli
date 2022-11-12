@@ -429,20 +429,8 @@ def supplementGeneInfo(userArgs, folderPath, gatheredHGTs):
             thisFamPPI = 0
         gatheredHGTs[fam]['PPI'] = thisFamPPI
 
-    # return some stats
     gatheredHGTs_Df = pd.DataFrame.from_dict(
         gatheredHGTs, orient='index')
-
-    for thr in userArgs.IdentityThreshold:
-        logger.info('Threshold: '+str(thr))
-        ppi_r, ppi_r_pval = stats.pearsonr(gatheredHGTs_Df['HEs '+str(
-            thr)].values, gatheredHGTs_Df['PPI'].values)
-        logger.info('\nPPI correlation: \n\tPearson r, pval: '+str(round(ppi_r, 3)
-                                                                   )+' '+str(np.format_float_scientific(ppi_r_pval, precision=3)))
-        ppi_rho, ppi_rho_pval = stats.spearmanr(gatheredHGTs_Df['HEs '+str(
-            thr)].values, gatheredHGTs_Df['PPI'].values)
-        logger.info('\nPPI correlation: \n\tSpearman r, pval: '+str(round(ppi_rho, 3)
-                                                                    )+' '+str(np.format_float_scientific(ppi_rho_pval, precision=3)))
 
     return gatheredHGTs_Df
 
@@ -479,7 +467,7 @@ def pairwise_substitutions_finder(allTransferPairs_Df, userArgs):
             returnedFamilyID_TransferPairsDfs[returnedPairs['family'].values[0]
                                           ] = returnedPairs
         except TypeError as type_err:
-            logger.info(returnedValues)
+            logger.debug(returnedValues)
             raise type_err
 
     returnedFamilyID_TransferPairsDf = pd.concat(
@@ -515,7 +503,7 @@ def pairwise_substitutions_finder_subprocess(args):
             seqA = alignmentDict[pair['gene A']]._data
             seqB = alignmentDict[pair['gene B']]._data
         else:
-            logger.info(str(pair['gene A']) + " of length:" + str(len(pair['gene A'])) + " or " + str(
+            logger.debug(str(pair['gene A']) + " of length:" + str(len(pair['gene A'])) + " or " + str(
                 pair['gene B']) + " of length:" + str(len(pair['gene B'])) + "\n not greater than ComparisonLength")
             continue
         pairwiseAlignment = pairwise2.align.localxx(seqA, seqB)
@@ -525,8 +513,6 @@ def pairwise_substitutions_finder_subprocess(args):
         # extract the aligned sequences only from the alignment, but only till comparisonLength
         alignedSeq1 = formattedStringOfAlignment[0][:userArgs.ComparisonLength]
         alignedSeq2 = formattedStringOfAlignment[2][:userArgs.ComparisonLength]
-        logger.info(alignedSeq1)
-        logger.info(alignedSeq2)
         seqZip = list(zip(str(alignedSeq1), str(alignedSeq2)))
         matches = len([i for i in seqZip if (
             i[0] == i[1]) and i[0] != '-'])  # number of matches
