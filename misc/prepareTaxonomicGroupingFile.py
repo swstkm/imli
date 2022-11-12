@@ -62,9 +62,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     # General stuff
     parser.add_argument('--Input', '-i', required=True, type=str,
-                        help="path to input file")
+                        help="path to input file, which is an eggNOG `_members.tsv` file or similar")
     parser.add_argument('--Output', '-o', required=True, type=str,
-                        help="path to output file")
+                        help="path to output csv file")
 
     args = parser.parse_args()
 

@@ -7,7 +7,7 @@ import argparse
 import glob
 
 # Yield successive n-sized
-# chunks from l.
+# chunks from list l.
 def divide_chunks(l, n):
       
     # looping till length l
@@ -92,7 +92,7 @@ if __name__ == '__main__':
     parser.add_argument('--mad', '-m', required=False, type=str, default='mad',
                         help="path to MAD executable. Assumes mad is within $PATH by default, if this argument is not provided.")
     parser.add_argument('--nlines', '-n', required=False, type=int, default=500,
-                        help="number of lines that the input file will be split into for each split file. The smaller this number, the more number of processes that will be run in parallel, since each split file gets its own process")
+                        help="(Int) default=500. Number of lines that the input file will be split into for each split file. The smaller this number, the more number of processes that will be run in parallel, since each split file gets its own process")
     
     # parser.add_argument('--Output', '-o', required=True, type=str,
     #                     help="path to output files")
