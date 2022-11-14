@@ -86,6 +86,8 @@ def plot_PPI_correlations_together_across_substituted(inferred_transfer_pairs_Df
     ax_i.set_xlabel('PPI for gene family,\n with confidence >= 90%')
     ax_i.legend(loc=1, fontsize='x-large')
     fig1.subplots_adjust(wspace=0.3, hspace=0.4)
+
+    plt.grid(True)
     plt.show()
     
     return ppi_substitutionsEqualZero_Df, ppi_substitutionsNotEqualZero_Df
@@ -129,6 +131,7 @@ def plot_PPI_correlations_together_across_identity(inferred_transfer_pairs_Df, s
     ax_i.set_xlabel('PPI for gene family,\n with confidence >= 90%')
     ax_i.legend(loc=1, fontsize='x-large')
     fig1.subplots_adjust(wspace=0.3, hspace=0.4)
+    plt.grid(True)
     plt.show()
     
     return ppi_identityEquals100_Df, ppi_identityNotEquals100_Df
@@ -164,6 +167,7 @@ def compare_recent_and_older_rho_values(recentDf, olderDf):
 
     plt.axvline(originalRhoDifference, c='k', ls='--', lw=2, label=' = '+str(round(originalRhoDifference,3)))
     plt.legend(fontsize=20)
+    plt.grid(True)
     plt.show()
 
     print('Percentage of Spearman rho differences that are lower than what we observe:', 100*len([i for i in rhoDifferences if i<=originalRhoDifference])/len(rhoDifferences))   # fraction of randomised rho differences that are less than what we observe
@@ -210,6 +214,7 @@ def plot_gene_size_correlations_together_pairwise_identity(inferred_transfer_pai
 
 
     fig1.subplots_adjust(wspace=0.2, hspace=0.4)
+    plt.grid(True)
     plt.show()
     
     return median_gene_sizes_identity_equals100_Df, median_gene_sizes_identity_notEquals100_Df
@@ -378,13 +383,13 @@ def analyse_data(annotations_filepath, chromosome_locations_filepath, inferred_t
 
     ax1 = fig1.add_subplot(121)
     sns.histplot(data=inferred_transfer_pairs_Df, x='substitutions', kde=False, log_scale=False, ax=ax1, binwidth=0.5)
-    plt.grid(False)
+    plt.grid(True)
     plt.xlabel('Number of substitutions \nacross MSA of transferred genes')
     plt.ylim(bottom=1)
 
     ax2 = fig1.add_subplot(122)
     sns.histplot(data=inferred_transfer_pairs_Df, x='sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=0.5)
-    plt.grid(False)
+    plt.grid(True)
     plt.xlabel('Sequence identity of transferred genes\n across MSA')
     plt.ylim(bottom=1)
     plt.tight_layout()
@@ -400,14 +405,14 @@ def analyse_data(annotations_filepath, chromosome_locations_filepath, inferred_t
 
     fig2 = plt.figure(figsize=(20,10))
     ax1 = fig2.add_subplot(121)
-    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='pairwise alignment substitutions', kde=False, log_scale=False, ax=ax1)
-    plt.grid(False)
+    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='pairwise alignment substitutions', kde=False, log_scale=False, ax=ax1, binwidth=1)
+    plt.grid(True)
     plt.xlabel('Number of substitutions \nacross pairwise alignment of transferred genes')
     plt.ylim(bottom=1)
 
     ax2 = fig2.add_subplot(122)
-    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='pairwise alignment sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=1)
-    plt.grid(False)
+    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='pairwise alignment sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=2)
+    plt.grid(True)
     plt.xlabel('Sequence identity of transferred genes\n across pairwise alignment')
     plt.ylim(bottom=1)
     plt.tight_layout()

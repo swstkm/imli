@@ -494,6 +494,7 @@ def pairwise_substitutions_finder_subprocess(args):
     pairwiseAlignments = {}
     sequenceIdentities = {}
     pairwiseAlignmentSubstitutions = {}
+    indels = {}
     for row in pairs_Df.iterrows():
         pair = row[1]
         pairIndex = pair.name
@@ -528,10 +529,12 @@ def pairwise_substitutions_finder_subprocess(args):
                    and i[0] != '-' and i[1] != '-'])
         sequenceIdentities[pairIndex] = ident
         pairwiseAlignmentSubstitutions[pairIndex] = sub
+        indels[pairIndex] = indel
     pairs_Df['pairwise alignment sequence identity'] = pairs_Df.index.map(
         sequenceIdentities)
     pairs_Df['pairwise alignment substitutions'] = pairs_Df.index.map(
         pairwiseAlignmentSubstitutions)
+    pairs_Df['insertions/deletions'] = pairs_Df.index.map(indels)
 
     return pairs_Df, sequenceIdentities, pairwiseAlignmentSubstitutions
 
