@@ -492,9 +492,11 @@ def pairwise_substitutions_finder_subprocess(args):
     alignmentDict = {record.id: record.seq.ungap("-") for record in alignment if len(record.seq.ungap("-")) >= userArgs.ComparisonLength}
 
     pairwiseAlignments = {}
-    sequenceIdentities = {}
     pairwiseAlignmentSubstitutions = {}
     indels = {}
+    sequenceIdentities = {}
+    pairwiseMismatches = {}
+    pairwiseGapMatches = {}
     for row in pairs_Df.iterrows():
         pair = row[1]
         pairIndex = pair.name
@@ -515,26 +517,34 @@ def pairwise_substitutions_finder_subprocess(args):
         alignedSeq1 = formattedStringOfAlignment[0][:userArgs.ComparisonLength]
         alignedSeq2 = formattedStringOfAlignment[2][:userArgs.ComparisonLength]
         seqZip = list(zip(str(alignedSeq1), str(alignedSeq2)))
-        matches = len([i for i in seqZip if (
-            i[0] == i[1]) and i[0] != '-'])  # number of matches
+        sub = len([i for i in seqZip if (i[0] != i[1])
+                   and i[0] != '-' and i[1] != '-']) # substitutions: where aa is in both positions but different aa
         indel = len([i for i in seqZip if (i[0] != i[1])
-                     and ('-' in i)])    # insertion/deletion
+                     and ('-' in i)])    # insertion/deletion where one of the characters is gap, but not both
+        matches = len([i for i in seqZip if (
+            i[0] == i[1]) and i[0] != '-'])  # number of aa matches
+        mismatches = len([i for i in seqZip if (
+            i[0] != i[1])])  # number of mismatches
+        gapMatches = len([i for i in seqZip if (
+            i[0] == i[1]) and i[0]=='-'])  # number of gap matches: where both characters are gaps
         # calculate percentage sequence identity w.r.t the len of shorter sequence
         # plus insertions and deletion (internal gaps)
         pairwiseAlignments[pairIndex] = formattedStringOfAlignment
-        ident = 100 * matches / \
-            (min([len(str(alignedSeq1).replace('-', '')),
-                  len(str(alignedSeq2).replace('-', ''))]) + indel)
-        sub = len([i for i in seqZip if (i[0] != i[1])
-                   and i[0] != '-' and i[1] != '-'])
+        ident = 100 * matches / userArgs.ComparisonLength
+            # (min([len(str(alignedSeq1).replace('-', '')),
+            #       len(str(alignedSeq2).replace('-', ''))]) + indel)
         sequenceIdentities[pairIndex] = ident
         pairwiseAlignmentSubstitutions[pairIndex] = sub
         indels[pairIndex] = indel
-    pairs_Df['pairwise alignment sequence identity'] = pairs_Df.index.map(
-        sequenceIdentities)
+        pairwiseMismatches[pairIndex] = mismatches
+        pairwiseGapMatches[pairIndex] = gapMatches
     pairs_Df['pairwise alignment substitutions'] = pairs_Df.index.map(
         pairwiseAlignmentSubstitutions)
     pairs_Df['insertions/deletions'] = pairs_Df.index.map(indels)
+    pairs_Df['pairwise alignment sequence identity'] = pairs_Df.index.map(
+        sequenceIdentities)
+    pairs_Df['mismatches'] = pairs_Df.index.map(pairwiseMismatches)
+    pairs_Df['gap matches'] = pairs_Df.index.map(pairwiseGapMatches)
 
     return pairs_Df, sequenceIdentities, pairwiseAlignmentSubstitutions
 

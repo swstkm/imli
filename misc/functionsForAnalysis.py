@@ -176,11 +176,9 @@ def compare_recent_and_older_rho_values(recentDf, olderDf):
 def plot_gene_size_correlations_together_pairwise_identity(inferred_transfer_pairs_Df, supplemented_output_Df, logscaling=False):
 
     # plot median gene size vs no of transfers per gene family
-
     fig1 = plt.figure(figsize=(20,10))
 
     # substitutions==0
-
     familywise_transfers_identity_Equals100 = inferred_transfer_pairs_Df[inferred_transfer_pairs_Df['pairwise alignment sequence identity']==100].groupby(['family']).count()['substitutions']
     familywise_transfers_identity_Equals100 = familywise_transfers_identity_Equals100/supplemented_output_Df.loc[familywise_transfers_identity_Equals100.index]['no. members']    # normalise transfers by NOG size
     median_gene_sizes_identity_equals100 = inferred_transfer_pairs_Df[inferred_transfer_pairs_Df['pairwise alignment sequence identity']==100].groupby(['family']).median()['aa length of smaller gene']
@@ -194,7 +192,6 @@ def plot_gene_size_correlations_together_pairwise_identity(inferred_transfer_pai
     ax_i.legend(loc=1,fontsize='x-large')
 
     # substitutions>0
-
     familywise_transfers_identity_notEquals100 = inferred_transfer_pairs_Df[inferred_transfer_pairs_Df['pairwise alignment sequence identity']!=100].groupby(['family']).count()['substitutions']
     familywise_transfers_identity_notEquals100 = familywise_transfers_identity_notEquals100/supplemented_output_Df.loc[familywise_transfers_identity_notEquals100.index]['no. members']
     median_gene_sizes_identity_notEquals100 = inferred_transfer_pairs_Df[inferred_transfer_pairs_Df['pairwise alignment sequence identity']!=100].groupby(['family']).median()['aa length of smaller gene']
@@ -375,20 +372,20 @@ def find_cotransfers_among_neighbors_across_identity(inferred_transfer_pairs_Df,
 
     return transfers_with_known_directions_Df
 
-def analyse_data(annotations_filepath, chromosome_locations_filepath, inferred_transfers_filepath, supplemented_output_filepath, minseqID=90):
+def analyse_data(annotations_filepath, chromosome_locations_filepath, inferred_transfers_filepath, supplemented_output_filepath, minSeqID=90):
 
     supplemented_output_Df, chromosome_locations_Df, inferred_transfer_pairs_Df = read_and_clean_data(eggNOG_annotations_file=annotations_filepath, chromosome_locations_file=chromosome_locations_filepath, inferred_transfer_pairs_file=inferred_transfers_filepath, supplemented_output_file=supplemented_output_filepath)
     # plot the distribution of 'substitutions' across all the transfers
     fig1 = plt.figure(figsize=(20,10))
 
     ax1 = fig1.add_subplot(121)
-    sns.histplot(data=inferred_transfer_pairs_Df, x='substitutions', kde=False, log_scale=False, ax=ax1, binwidth=0.5)
+    sns.histplot(data=inferred_transfer_pairs_Df, x='substitutions', kde=False, log_scale=False, ax=ax1, binwidth=1)
     plt.grid(True)
     plt.xlabel('Number of substitutions \nacross MSA of transferred genes')
     plt.ylim(bottom=1)
 
     ax2 = fig1.add_subplot(122)
-    sns.histplot(data=inferred_transfer_pairs_Df, x='sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=0.5)
+    sns.histplot(data=inferred_transfer_pairs_Df, x='sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=1)
     plt.grid(True)
     plt.xlabel('Sequence identity of transferred genes\n across MSA')
     plt.ylim(bottom=1)
@@ -397,23 +394,36 @@ def analyse_data(annotations_filepath, chromosome_locations_filepath, inferred_t
 
     # take subset of all the transfers for further analyses because of above analyses showing that we should not consider very small genes and also not very low sequence identity between gene pairs
     minGeneSize = 100
-    minSeqID = 90
+    # minSeqID = minseqID
 
     print("Number of transfers that fulfil the subset criteria is {}, \n out of a total of {} gene pairs identified as potential transfer pairs, \n which is {:.3f} of the total".format(len(inferred_transfer_pairs_Df[(inferred_transfer_pairs_Df['aa length of smaller gene']>=minGeneSize) & (inferred_transfer_pairs_Df['sequence identity']>=minSeqID)]), len(inferred_transfer_pairs_Df), len(inferred_transfer_pairs_Df[(inferred_transfer_pairs_Df['aa length of smaller gene']>=minGeneSize) & (inferred_transfer_pairs_Df['sequence identity']>=minSeqID)])/len(inferred_transfer_pairs_Df)))
 
     inferred_transfer_pairs_Df_subset = inferred_transfer_pairs_Df[(inferred_transfer_pairs_Df['aa length of smaller gene']>=minGeneSize) & (inferred_transfer_pairs_Df['sequence identity']>=minSeqID)]
 
-    fig2 = plt.figure(figsize=(20,10))
-    ax1 = fig2.add_subplot(121)
+    fig2 = plt.figure(figsize=(20,20))
+    ax1 = fig2.add_subplot(221)
     sns.histplot(data=inferred_transfer_pairs_Df_subset, x='pairwise alignment substitutions', kde=False, log_scale=False, ax=ax1, binwidth=1)
     plt.grid(True)
     plt.xlabel('Number of substitutions \nacross pairwise alignment of transferred genes')
     plt.ylim(bottom=1)
 
-    ax2 = fig2.add_subplot(122)
-    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='pairwise alignment sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=2)
+    ax2 = fig2.add_subplot(222)
+    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='pairwise alignment sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=1)
     plt.grid(True)
     plt.xlabel('Sequence identity of transferred genes\n across pairwise alignment')
+    plt.ylim(bottom=1)
+    plt.tight_layout()
+
+    ax1 = fig2.add_subplot(223)
+    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='substitutions', kde=False, log_scale=False, ax=ax1, binwidth=1)
+    plt.grid(True)
+    plt.xlabel('Number of substitutions \nacross MSA of transferred genes')
+    plt.ylim(bottom=1)
+
+    ax2 = fig2.add_subplot(224)
+    sns.histplot(data=inferred_transfer_pairs_Df_subset, x='sequence identity', kde=False, log_scale=False, ax=ax2, binwidth=1)
+    plt.grid(True)
+    plt.xlabel('Sequence identity of transferred genes\n across MSA')
     plt.ylim(bottom=1)
     plt.tight_layout()
     plt.show()
@@ -422,6 +432,7 @@ def analyse_data(annotations_filepath, chromosome_locations_filepath, inferred_t
     ppi_identityEquals100_Df, ppi_identityNotEquals100_Df = plot_PPI_correlations_together_across_identity(inferred_transfer_pairs_Df_subset, supplemented_output_Df, logscaling=True)
 
     median_gene_sizes_identity_equals100_Df, median_gene_sizes_identity_notEquals100_Df = plot_gene_size_correlations_together_pairwise_identity(inferred_transfer_pairs_Df_subset, supplemented_output_Df)
+    median_gene_sizes_identity_equals100_Df, median_gene_sizes_identity_notEquals100_Df = plot_gene_size_correlations_together_pairwise_identity(inferred_transfer_pairs_Df_subset, supplemented_output_Df, logscaling=True)
     compare_recent_and_older_rho_values(median_gene_sizes_identity_equals100_Df, median_gene_sizes_identity_notEquals100_Df)
 
     transfers_with_known_directions_Df = find_cotransfers_among_neighbors_across_identity(inferred_transfer_pairs_Df_subset, chromosome_locations_Df)
