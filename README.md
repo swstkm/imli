@@ -4,7 +4,7 @@ This repo contains code to reproduce the results of the paper "The fate of horiz
 
 The main script is `imli.py`, which implements an IMplicit phylogenetic Lateral gene transfer Inference (IMLI) method to infer lateral gene transfer events across species with different taxonomic groupings but highly similar sequence identity (try `python imli.py [-h]` for some usage instructions). All other scripts are in the `misc/` directory. The code was executed on an HPC cluster using 50-128 threads depending on the script, using Python `multiprocessing`, so it is not optimized for local execution. 
 
-For data of all analyses performed in the paper, see [Zenodo repository](zenodolink). 
+For data of all analyses performed in the paper, see [Zenodo repository](https://doi.org/10.5281/zenodo.16745487). 
 
 ## Dependencies
 Please use the `hgt_analyses.yml` file to create a conda/mamba environment with the required dependencies.
