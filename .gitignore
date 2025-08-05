@@ -2,6 +2,11 @@
 results/
 data/*
 !data/ExampleData.zip
+*.csv
+*.png
+*.out
+*.log
+*.err
 
 # IDE
 .idea/
