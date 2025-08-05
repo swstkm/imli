@@ -22,6 +22,7 @@ mkdir makeInputFiles # directory to prepare input files for imli using  this sub
 ```
 
 This results in a directory with files like:
+```
 min10TaxaMax2000Genes
 ├── 2_members_subset.tsv
 ├── 2_MSA.faa.filepaths_list.txt
@@ -39,7 +40,7 @@ min10TaxaMax2000Genes
 ├── extractSubsetOfDataset.sh
 ├── mad_rooting_nohup.log
 └── makeInputFiles
-
+```
 
 ```bash
 cd makeInputFiles # use this subset to prepare input files for imli
@@ -55,6 +56,7 @@ mkdir runIMLI # directory to run imli
 
 which results in the following directory structure (with some symlinks for convenience):
 
+```
 makeInputFiles
 ├── 2_nohup_PPIFilePreparation.out
 ├── 2_nohup_sequenceIdentitiesCalculation.out
@@ -70,6 +72,7 @@ makeInputFiles
 ├── prepare_SeqIdentityInputFiles.parallel.py -> /root/imli/misc/prepare_SeqIdentityInputFiles.parallel.py
 ├── prepareTaxonomicGroupingFile.py -> /root/imli/misc/prepareTaxonomicGroupingFile.py
 └── runIMLI
+```
 
 Now we run IMLI on the prepared input files:
 ```bash
